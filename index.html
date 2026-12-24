@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Калькулятор</title>
+<meta name="claude:search" content="Простой калькулятор для телефона и компьютера: сложение, вычитание, умножение, деление и проценты. Крупные кнопки и экран, светлая и тёмная тема.">
+<style>
+:root{color-scheme:light;--bg:#dfe7e4;--body:#f7faf9;--key:#fff;--ink:#14302b;--op:#0f766e;--opink:#fff;--screen:#c3d6c2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1716;--body:#172524;--key:#243736;--ink:#e4f1ee;--op:#2dd4bf;--opink:#06201d;--screen:#2b3d2e}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d1716;--body:#172524;--key:#243736;--ink:#e4f1ee;--op:#2dd4bf;--opink:#06201d;--screen:#2b3d2e}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:16px}
+main{width:100%;max-width:360px;background:var(--body);padding:16px;border-radius:28px}
+.screen{background:var(--screen);border-radius:14px;padding:14px;text-align:right;margin-bottom:14px;font-variant-numeric:tabular-nums}
+#exp{min-height:1.4em;font-size:18px;opacity:.75;overflow-wrap:anywhere}
+#res{font-size:44px;font-weight:600;overflow-x:auto;white-space:nowrap}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+button{font:500 24px system-ui,sans-serif;height:64px;border:0;border-radius:16px;background:var(--key);color:var(--ink);touch-action:manipulation}
+button.op{background:var(--op);color:var(--opink)}
+button:active{transform:scale(.95)}
+button:focus-visible{outline:3px solid var(--op);outline-offset:2px}
+.wide{grid-column:span 2}
+</style>
+</head>
+<body>
+<main>
+<div class="screen"><div id="exp"></div><div id="res" aria-live="polite">0</div></div>
+<div class="keys" id="keys"></div>
+</main>
+<script>
+const keys=['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0',',','='];
+const ops='+−×÷';
+const exp=document.getElementById('exp'),res=document.getElementById('res');
+let s='',done=false;
+const show=v=>String(v).replace(/\./g,',');
+const last=()=>(s.match(/[\d.]*%?$/)||[''])[0];
+function calc(str){
+  const t=str.match(/\d*\.?\d+%?|\d+\.|[+−×÷]/g)||[];
+  let i=0,neg=1;
+  if(t[0]==='−'){neg=-1;i++}
+  const num=x=>parseFloat(x)/(x.endsWith('%')?100:1);
+  let total=0,sign=1,term=neg*num(t[i++]);
+  while(i<t.length){
+    const o=t[i++],raw=t[i++];
+    if(raw===undefined)break;
+    let n=num(raw);
+    if(o==='×')term*=n;
+    else if(o==='÷')term/=n;
+    else{
+      total+=sign*term;sign=o==='+'?1:-1;
+      // 200+10% = 220
+      if(raw.endsWith('%')&&t[i]!=='×'&&t[i]!=='÷')n*=total;
+      term=n;
+    }
+  }
+  return total+sign*term;
+}
+function press(k){
+  if(k==='C'){s='';done=false;res.textContent='0';exp.textContent='';return}
+  if(k==='='){
+    if(!/\d/.test(s))return;
+    const r=calc(s);
+    exp.textContent=show(s)+' =';
+    if(!isFinite(r)){res.textContent='На 0 не делим';s='';done=false;return}
+    s=String(+r.toPrecision(12)).replace('-','−');
+    if(s.includes('e')){res.textContent=show(s);s='';return}
+    res.textContent=show(s);done=true;return;
+  }
+  if(done&&/[\d,]/.test(k))s='';
+  done=false;
+  if(k==='⌫')s=s.slice(0,-1);
+  else if(ops.includes(k)){
+    if(!s){if(k==='−')s=k}
+    else if(ops.includes(s.slice(-1))){if(s.length>1)s=s.slice(0,-1)+k}
+    else s+=k;
+  }
+  else if(k===','){const l=last();if(!l.includes('.')&&!l.includes('%'))s+=l?'.':'0.'}
+  else if(k==='%'){if(/[\d.]$/.test(s))s+='%'}
+  else if(!s.endsWith('%')){s=last()==='0'?s.slice(0,-1)+k:s+k}
+  exp.textContent='';
+  res.textContent=show(s)||'0';
+  res.scrollLeft=res.scrollWidth;
+}
+for(const k of keys){
+  const b=document.createElement('button');
+  b.textContent=k;
+  if(ops.includes(k)||k==='=')b.className='op';
+  if(k==='0')b.className='wide';
+  if(k==='⌫')b.setAttribute('aria-label','Стереть');
+  b.onclick=()=>press(k);
+  document.getElementById('keys').appendChild(b);
+}
+addEventListener('keydown',e=>{
+  const m={'*':'×','/':'÷','-':'−','.':',','Enter':'=','Backspace':'⌫','Escape':'C'};
+  const k=m[e.key]||e.key;
+  if(keys.includes(k)){e.preventDefault();press(k)}
+});
+</script>
+</body>
+</html>
